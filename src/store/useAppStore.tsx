@@ -68,7 +68,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const savedUrl = localStorage.getItem("qa_api_base_url");
-      if (savedUrl) setApiBaseUrlState(savedUrl);
+      if (savedUrl) {
+        setApiBaseUrlState(savedUrl);
+      } else if (typeof window !== "undefined" && !window.location.hostname.includes("localhost")) {
+        setApiBaseUrlState("/api/v1");
+      }
       const savedSessions = localStorage.getItem("qa_sessions");
       if (savedSessions) setSessions(JSON.parse(savedSessions));
       const savedRole = localStorage.getItem("qa_active_role") as SessionRole | null;
