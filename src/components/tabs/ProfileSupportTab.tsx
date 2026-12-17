@@ -51,8 +51,14 @@ export function ProfileSupportTab() {
   const { request } = useApiClient();
   const { activeToken, setActiveTab } = useAppStore();
   const [subView, setSubView] = useState<ProfileSubView>("home");
+  const [personalTab, setPersonalTab] = useState<"about" | "subscribe" | "posts">("about");
 
   const [aboutMe, setAboutMe] = useState("Looking to connect with someone genuine.");
+  const [newPostText, setNewPostText] = useState("New post from profile!");
+  const [newPostType, setNewPostType] = useState<"photo" | "video">("photo");
+  const [newPostUrl, setNewPostUrl] = useState("");
+  const [newPostPrice, setNewPostPrice] = useState("199");
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [selectedWhatBringsYou, setSelectedWhatBringsYou] = useState<string[]>([]);
   const [privacy, setPrivacy] = useState<Record<string, boolean>>({});
@@ -85,6 +91,28 @@ export function ProfileSupportTab() {
         url: "/profile/onboarding-options",
       }),
     enabled: Boolean(activeToken && subView === "personal"),
+  });
+
+  const myPostsQuery = useQuery({
+    queryKey: ["my-posts", personalTab, activeToken],
+    queryFn: () =>
+      request<{ data?: { posts?: Array<Record<string, unknown>> } }>({
+        url: `/profiles/me/posts?exclusiveOnly=${personalTab === "subscribe"}&page=1&limit=20`,
+      }),
+    enabled: Boolean(activeToken && subView === "personal" && personalTab !== "about"),
+  });
+
+  const exclusivePricingQuery = useQuery({
+    queryKey: ["exclusive-pricing", activeToken],
+    queryFn: () =>
+      request<{
+        data?: {
+          exclusiveImageSharePercent?: number;
+          exclusiveVideoSharePercent?: number;
+          exclusiveImagePriceInr?: number;
+        };
+      }>({ url: "/feed/exclusive-pricing" }),
+    enabled: Boolean(activeToken && subView === "personal" && personalTab === "subscribe"),
   });
 
   const walletQuery = useQuery({
@@ -200,30 +228,29 @@ export function ProfileSupportTab() {
                     </div>
                   </div>
                   {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                  <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                    <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                        const active = selectedWhatBringsYou.includes(item);
+                        return (
+                          <button
+                            key={item}
+                            type="button"
+                            onClick={() => setSelectedWhatBringsYou([item])}
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
+                              ? "bg-purple-600 border-purple-600 text-white"
+                              : "bg-purple-50 border-purple-200 text-purple-800"
+                              }`}
+                          >
+                            {item}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-              <button
+                  <button
                     type="button"
                     onClick={() => request({ url: "/wallet/coin-transactions" })}
                     className="rounded-full bg-white/20 hover:bg-white/30 px-3 py-1 text-[11px] font-semibold"
@@ -313,30 +340,29 @@ export function ProfileSupportTab() {
                   )}
                 </div>
                 {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
+                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                      const active = selectedWhatBringsYou.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setSelectedWhatBringsYou([item])}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
                             ? "bg-purple-600 border-purple-600 text-white"
                             : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
+                            }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <button
+                <button
                   type="button"
                   onClick={() => {
                     if (meQuery.data?.data?.shareUrl) {
@@ -364,11 +390,10 @@ export function ProfileSupportTab() {
                             prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
                           )
                         }
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium border transition ${
-                          active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-700"
-                        }`}
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium border transition ${active
+                          ? "bg-purple-600 border-purple-600 text-white"
+                          : "bg-purple-50 border-purple-200 text-purple-700"
+                          }`}
                       >
                         {item}
                       </button>
@@ -377,116 +402,370 @@ export function ProfileSupportTab() {
                 </div>
               </div>
 
-              {/* 6-Photo Grid */}
-              {Array.isArray(meData.photos) && meData.photos.length > 0 && (
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(meData.photos as string[]).slice(0, 6).map((url, idx) => (
-                    <img key={idx} src={url} alt="My photo" className="h-24 w-full object-cover rounded-xl" />
-                  ))}
-                </div>
+              {/* About / Subscribe / Posts Tabs */}
+              <div className="flex gap-1.5 bg-white rounded-2xl p-1 border border-purple-100">
+                {(
+                  [
+                    { id: "about", label: "About" },
+                    { id: "subscribe", label: "Subscribe (Exclusive)" },
+                    { id: "posts", label: "Posts" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setPersonalTab(t.id)}
+                    className={`flex-1 rounded-xl py-1.5 text-[11px] font-semibold transition ${personalTab === t.id ? "bg-purple-600 text-white" : "text-gray-600 hover:bg-purple-50"
+                      }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {personalTab === "about" && (
+                <>
+                  {/* 6-Photo Grid (always visible with + upload & delete) */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {Array.from({ length: 6 }).map((_, idx) => {
+                      const photos = Array.isArray(meData.photos) ? (meData.photos as string[]) : [];
+                      const url = photos[idx];
+                      return (
+                        <div
+                          key={idx}
+                          className="relative h-24 rounded-xl border-2 border-dashed border-purple-200 bg-white overflow-hidden flex items-center justify-center"
+                        >
+                          {url ? (
+                            <>
+                              <img src={url} alt={`Photo ${idx + 1}`} className="h-full w-full object-cover" />
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await request({ method: "DELETE", url: `/profile/photos/${idx}` });
+                                  meQuery.refetch();
+                                }}
+                                className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/60 text-white text-[10px] flex items-center justify-center"
+                                title="Delete photo"
+                              >
+                                ×
+                              </button>
+                            </>
+                          ) : (
+                            <label className="w-full h-full flex flex-col items-center justify-center cursor-pointer hover:bg-purple-50">
+                              <span className="h-6 w-6 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center text-sm font-bold">
+                                +
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const f = e.target.files?.[0];
+                                  if (!f) return;
+                                  const fd = new FormData();
+                                  fd.append("image", f);
+                                  const up = await request<{ url?: string; data?: { url?: string; imageUrl?: string } }>({
+                                    method: "POST",
+                                    url: "/auth/upload-avatar",
+                                    data: fd,
+                                  });
+                                  const photoUrl = up?.data?.imageUrl || up?.data?.url || up?.url;
+                                  if (photoUrl) {
+                                    await request({ method: "POST", url: "/profile/photos", data: { photoUrl } });
+                                    meQuery.refetch();
+                                  }
+                                }}
+                              />
+                            </label>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Editable About Me */}
+                  <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2">
+                    <div className="text-xs font-bold text-gray-800">About {String(userObj.name || "Me")}</div>
+                    <textarea
+                      value={aboutMe}
+                      onChange={(e) => setAboutMe(e.target.value)}
+                      rows={3}
+                      className="w-full rounded-lg border border-purple-200 p-2 text-xs text-gray-800 outline-none"
+                    />
+                    {/* I'm looking for (Editable from onboarding-options) */}
+                    <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                      <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                          const active = selectedWhatBringsYou.includes(item);
+                          return (
+                            <button
+                              key={item}
+                              type="button"
+                              onClick={() => setSelectedWhatBringsYou([item])}
+                              className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
+                                ? "bg-purple-600 border-purple-600 text-white"
+                                : "bg-purple-50 border-purple-200 text-purple-800"
+                                }`}
+                            >
+                              {item}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!activeToken}
+                      onClick={async () => {
+                        await request({
+                          method: "PUT",
+                          url: "/profile/me",
+                          data: {
+                            aboutMe,
+                            interests: selectedInterests,
+                            whatBringsYou: selectedWhatBringsYou,
+                          },
+                        });
+                        meQuery.refetch();
+                      }}
+                      className="w-full rounded-full bg-purple-600 text-white py-1.5 text-xs font-semibold"
+                    >
+                      Save Changes (PUT /profile/me)
+                    </button>
+                  </div>
+
+                  {/* About Me Details Chips */}
+                  {Boolean(meData.details) && (
+                    <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                      <div className="text-xs font-bold text-gray-800">About me</div>
+                      <div className="grid grid-cols-2 gap-1.5 text-[10px] text-gray-600">
+                        {Object.entries((meData.details as Record<string, unknown>) || {}).map(([k, v]) =>
+                          v ? (
+                            <div key={k} className="rounded-lg bg-purple-50/50 px-2 py-1 capitalize">
+                              <span className="font-semibold text-gray-800">{k}:</span> {String(v)}
+                            </div>
+                          ) : null
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* I'm looking for (Editable from onboarding-options) */}
+                  <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                    <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                        const active = selectedWhatBringsYou.includes(item);
+                        return (
+                          <button
+                            key={item}
+                            type="button"
+                            onClick={() => setSelectedWhatBringsYou([item])}
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
+                              ? "bg-purple-600 border-purple-600 text-white"
+                              : "bg-purple-50 border-purple-200 text-purple-800"
+                              }`}
+                          >
+                            {item}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => myPostsQuery.refetch()}
+                    className="w-full rounded-full border border-purple-300 bg-white text-purple-700 py-1.5 text-xs font-semibold"
+                  >
+                    Refresh Posts
+                  </button>
+                </>
               )}
 
-              {/* Editable About Me */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2">
-                <div className="text-xs font-bold text-gray-800">About {String(userObj.name || "Me")}</div>
-                <textarea
-                  value={aboutMe}
-                  onChange={(e) => setAboutMe(e.target.value)}
-                  rows={3}
-                  className="w-full rounded-lg border border-purple-200 p-2 text-xs text-gray-800 outline-none"
-                />
-                {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <button
-                  type="button"
-                  disabled={!activeToken}
-                  onClick={async () => {
-                    await request({
-                      method: "PUT",
-                      url: "/profile/me",
-                      data: {
-                        aboutMe,
-                        interests: selectedInterests,
-                        whatBringsYou: selectedWhatBringsYou,
-                      },
-                    });
-                    meQuery.refetch();
-                  }}
-                  className="w-full rounded-full bg-purple-600 text-white py-1.5 text-xs font-semibold"
-                >
-                  Save Changes (PUT /profile/me)
-                </button>
-              </div>
-
-              {/* About Me Details Chips */}
-              {Boolean(meData.details) && (
-                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                  <div className="text-xs font-bold text-gray-800">About me</div>
-                  <div className="grid grid-cols-2 gap-1.5 text-[10px] text-gray-600">
-                    {Object.entries((meData.details as Record<string, unknown>) || {}).map(([k, v]) =>
-                      v ? (
-                        <div key={k} className="rounded-lg bg-purple-50/50 px-2 py-1 capitalize">
-                          <span className="font-semibold text-gray-800">{k}:</span> {String(v)}
+              {personalTab !== "about" && (
+                <div className="space-y-2.5">
+                  {/* Create Post right inside Profile */}
+                  <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-bold text-gray-800">
+                        + Create {personalTab === "subscribe" ? "Exclusive" : "Public"} Post
+                      </div>
+                      <label className="cursor-pointer rounded-full bg-purple-100 text-purple-700 px-2.5 py-0.5 text-[10px] font-semibold hover:bg-purple-200">
+                        {uploadingMedia ? "Uploading..." : "Upload Image / Video"}
+                        <input
+                          type="file"
+                          accept="image/*,video/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            setUploadingMedia(true);
+                            try {
+                              const isVid = f.type.startsWith("video/");
+                              setNewPostType(isVid ? "video" : "photo");
+                              const fd = new FormData();
+                              fd.append(isVid ? "video" : "image", f);
+                              const res = await request<{ data?: { url?: string; imageUrl?: string; videoUrl?: string } }>({
+                                method: "POST",
+                                url: isVid ? "/media/upload-video?folder=posts" : "/media/upload-image?folder=posts",
+                                data: fd,
+                              });
+                              const url = res?.data?.url || res?.data?.imageUrl || res?.data?.videoUrl;
+                              if (url) setNewPostUrl(url);
+                            } finally {
+                              setUploadingMedia(false);
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <input
+                      value={newPostText}
+                      onChange={(e) => setNewPostText(e.target.value)}
+                      placeholder="Write a caption..."
+                      className="w-full rounded-lg border border-purple-200 px-2.5 py-1.5 text-xs text-gray-800 outline-none"
+                    />
+                    <label className="block cursor-pointer rounded-xl border-2 border-dashed border-purple-200 bg-purple-50/40 p-3 text-center hover:bg-purple-50">
+                      {newPostUrl ? (
+                        newPostType === "video" ? (
+                          <video src={newPostUrl} controls className="mx-auto max-h-40 rounded-lg" />
+                        ) : (
+                          <img src={newPostUrl} alt="Preview" className="mx-auto max-h-40 rounded-lg object-cover" />
+                        )
+                      ) : (
+                        <div className="text-xs font-semibold text-purple-700 py-2">
+                          {uploadingMedia ? "Uploading..." : "Tap to upload image or video"}
                         </div>
-                      ) : null
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*,video/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          setUploadingMedia(true);
+                          try {
+                            const isVid = f.type.startsWith("video/");
+                            setNewPostType(isVid ? "video" : "photo");
+                            const fd = new FormData();
+                            fd.append(isVid ? "video" : "image", f);
+                            const res = await request<{ data?: { url?: string; imageUrl?: string; videoUrl?: string } }>({
+                              method: "POST",
+                              url: isVid ? "/media/upload-video?folder=posts" : "/media/upload-image?folder=posts",
+                              data: fd,
+                            });
+                            const url = res?.data?.url || res?.data?.imageUrl || res?.data?.videoUrl;
+                            if (url) setNewPostUrl(url);
+                          } finally {
+                            setUploadingMedia(false);
+                          }
+                        }}
+                      />
+                    </label>
+                    <div className="flex gap-1.5">
+                      {personalTab === "subscribe" && (
+                        <input
+                          value={newPostPrice}
+                          onChange={(e) => setNewPostPrice(e.target.value)}
+                          placeholder="₹ Price"
+                          className="w-20 rounded-lg border border-purple-200 px-2 py-1 text-xs text-gray-800 outline-none"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        disabled={!activeToken || !newPostUrl || uploadingMedia}
+                        onClick={async () => {
+                          const isExcl = personalTab === "subscribe";
+                          await request({
+                            method: "POST",
+                            url: "/posts",
+                            data: {
+                              text: newPostText,
+                              contentType: newPostType,
+                              ...(newPostType === "video" ? { videoUrl: newPostUrl } : { mediaUrl: newPostUrl }),
+                              isExclusive: isExcl,
+                              unlockPrice: isExcl ? Number(newPostPrice) : 0,
+                              screenshotRestricted: isExcl,
+                            },
+                          });
+                          setNewPostUrl("");
+                          myPostsQuery.refetch();
+                        }}
+                        className="flex-1 rounded-full bg-purple-600 text-white py-1.5 text-xs font-semibold disabled:opacity-40"
+                      >
+                        Publish {personalTab === "subscribe" ? "Exclusive" : "Public"} Post
+                      </button>
+                    </div>
+
+                    {personalTab === "subscribe" && (
+                      <div className="space-y-2 pt-1">
+                        <div className="flex gap-1.5">
+                          {["99", "199", "299", "499"].map((amt) => (
+                            <button
+                              key={amt}
+                              type="button"
+                              onClick={() => setNewPostPrice(amt)}
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold border ${newPostPrice === amt
+                                ? "bg-purple-600 border-purple-600 text-white"
+                                : "bg-purple-50 border-purple-200 text-purple-700"
+                                }`}
+                            >
+                              ₹{amt}
+                            </button>
+                          ))}
+                        </div>
+                        {(() => {
+                          const share = exclusivePricingQuery.data?.data?.exclusiveImageSharePercent ?? 70;
+                          const fee = 100 - share;
+                          const earn = Math.round((Number(newPostPrice || 0) * share) / 100);
+                          return (
+                            <div className="rounded-xl bg-purple-50/70 border border-purple-100 p-2.5 text-[11px] space-y-1">
+                              <div className="font-bold text-gray-800">Earnings Breakdown</div>
+                              <div className="flex justify-between text-gray-600">
+                                <span>Platform Fee (App)</span>
+                                <span className="font-semibold">{fee}%</span>
+                              </div>
+                              <div className="flex justify-between text-emerald-700">
+                                <span>Your Earnings (Creator)</span>
+                                <span className="font-bold">{share}% (₹{earn})</span>
+                              </div>
+                            </div>
+                          );
+                        })()}
+                      </div>
                     )}
                   </div>
+                  {((myPostsQuery.data?.data?.posts as Array<Record<string, unknown>>) || []).length === 0 ? (
+                    <div className="rounded-2xl bg-white border border-purple-100 p-4 text-center text-xs text-gray-500">
+                      No {personalTab === "subscribe" ? "exclusive" : "public"} posts yet. Create one in Home Feed!
+                    </div>
+                  ) : (
+                    ((myPostsQuery.data?.data?.posts as Array<Record<string, unknown>>) || []).map((p, i) => (
+                      <div key={String(p.id || p._id || i)} className="rounded-2xl bg-white border border-purple-100 overflow-hidden">
+                        {Boolean(p.mediaUrl || p.previewImageUrl) && (
+                          <img
+                            src={String(p.mediaUrl || p.previewImageUrl)}
+                            alt="Post"
+                            className="w-full h-44 object-cover"
+                          />
+                        )}
+                        <div className="p-2.5 flex items-center justify-between text-xs text-gray-700">
+                          <span>{String(p.text || "")}</span>
+                          {Boolean(p.isExclusive) && (
+                            <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
+                              ₹{String(p.unlockPrice || 199)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               )}
-
-              {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => request({ url: "/profiles/me/posts?exclusiveOnly=false&page=1&limit=20" })}
-                className="w-full rounded-full border border-purple-300 bg-white text-purple-700 py-1.5 text-xs font-semibold"
-              >
-                Load My Posts (GET /profiles/me/posts)
-              </button>
             </div>
           )}
 
@@ -497,30 +776,29 @@ export function ProfileSupportTab() {
                   Scratch Cards ({scratchQuery.data?.data?.unscratchedCount ?? 0} unscratched)
                 </span>
                 {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
+                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                      const active = selectedWhatBringsYou.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setSelectedWhatBringsYou([item])}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
                             ? "bg-purple-600 border-purple-600 text-white"
                             : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
+                            }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <button
+                <button
                   type="button"
                   onClick={() => scratchQuery.refetch()}
                   className="text-[11px] text-purple-600 font-semibold"
@@ -539,30 +817,29 @@ export function ProfileSupportTab() {
                       <div className="text-[10px] text-gray-500">Status: {String(c.status || "unscratched")}</div>
                     </div>
                     {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                    <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                      <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                          const active = selectedWhatBringsYou.includes(item);
+                          return (
+                            <button
+                              key={item}
+                              type="button"
+                              onClick={() => setSelectedWhatBringsYou([item])}
+                              className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
+                                ? "bg-purple-600 border-purple-600 text-white"
+                                : "bg-purple-50 border-purple-200 text-purple-800"
+                                }`}
+                            >
+                              {item}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-              <button
+                    <button
                       type="button"
                       disabled={c.status === "scratched"}
                       onClick={async () => {
@@ -585,30 +862,29 @@ export function ProfileSupportTab() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-gray-800">App Settings</span>
                 {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
+                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                      const active = selectedWhatBringsYou.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setSelectedWhatBringsYou([item])}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
                             ? "bg-purple-600 border-purple-600 text-white"
                             : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
+                            }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <button
+                <button
                   type="button"
                   onClick={() => settingsQuery.refetch()}
                   className="text-[11px] text-purple-600 font-semibold"
@@ -643,11 +919,10 @@ export function ProfileSupportTab() {
                         key={item}
                         type="button"
                         onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
+                          ? "bg-purple-600 border-purple-600 text-white"
+                          : "bg-purple-50 border-purple-200 text-purple-800"
+                          }`}
                       >
                         {item}
                       </button>
@@ -671,30 +946,29 @@ export function ProfileSupportTab() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-gray-800">Security & Privacy</span>
                 {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
+                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                      const active = selectedWhatBringsYou.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setSelectedWhatBringsYou([item])}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
                             ? "bg-purple-600 border-purple-600 text-white"
                             : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
+                            }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <button type="button" onClick={() => privacyQuery.refetch()} className="text-[11px] text-purple-600 font-semibold">
+                <button type="button" onClick={() => privacyQuery.refetch()} className="text-[11px] text-purple-600 font-semibold">
                   Load
                 </button>
               </div>
@@ -721,11 +995,10 @@ export function ProfileSupportTab() {
                         key={item}
                         type="button"
                         onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
+                          ? "bg-purple-600 border-purple-600 text-white"
+                          : "bg-purple-50 border-purple-200 text-purple-800"
+                          }`}
                       >
                         {item}
                       </button>
@@ -743,30 +1016,29 @@ export function ProfileSupportTab() {
               </button>
               <div className="flex gap-2">
                 {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
+                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                      const active = selectedWhatBringsYou.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setSelectedWhatBringsYou([item])}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
                             ? "bg-purple-600 border-purple-600 text-white"
                             : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
+                            }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <button
+                <button
                   type="button"
                   onClick={() => request({ method: "POST", url: "/security/pause", data: { mode: "pause", reason: "QA" } })}
                   className="flex-1 rounded-full border border-purple-200 py-1 text-[11px] font-semibold"
@@ -774,30 +1046,29 @@ export function ProfileSupportTab() {
                   Pause
                 </button>
                 {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
+                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                      const active = selectedWhatBringsYou.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setSelectedWhatBringsYou([item])}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
                             ? "bg-purple-600 border-purple-600 text-white"
                             : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
+                            }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <button
+                <button
                   type="button"
                   onClick={() => request({ method: "POST", url: "/security/resume" })}
                   className="flex-1 rounded-full border border-purple-200 py-1 text-[11px] font-semibold"
@@ -812,57 +1083,55 @@ export function ProfileSupportTab() {
             <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2.5">
               <div className="flex gap-2">
                 {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
+                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                      const active = selectedWhatBringsYou.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setSelectedWhatBringsYou([item])}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
                             ? "bg-purple-600 border-purple-600 text-white"
                             : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
+                            }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <button type="button" onClick={() => topicsQuery.refetch()} className="flex-1 rounded-full border border-purple-200 py-1 text-[11px] font-semibold">
+                <button type="button" onClick={() => topicsQuery.refetch()} className="flex-1 rounded-full border border-purple-200 py-1 text-[11px] font-semibold">
                   Topics
                 </button>
                 {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
+                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                      const active = selectedWhatBringsYou.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setSelectedWhatBringsYou([item])}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
                             ? "bg-purple-600 border-purple-600 text-white"
                             : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
+                            }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <button type="button" onClick={() => ticketsQuery.refetch()} className="flex-1 rounded-full border border-purple-200 py-1 text-[11px] font-semibold">
+                <button type="button" onClick={() => ticketsQuery.refetch()} className="flex-1 rounded-full border border-purple-200 py-1 text-[11px] font-semibold">
                   My Tickets
                 </button>
               </div>
@@ -880,11 +1149,10 @@ export function ProfileSupportTab() {
                         key={item}
                         type="button"
                         onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
+                          ? "bg-purple-600 border-purple-600 text-white"
+                          : "bg-purple-50 border-purple-200 text-purple-800"
+                          }`}
                       >
                         {item}
                       </button>
@@ -911,30 +1179,29 @@ export function ProfileSupportTab() {
                 <div className="flex gap-1.5">
                   <input value={replyText} onChange={(e) => setReplyText(e.target.value)} className="flex-1 rounded-lg border border-purple-200 px-2 py-1 text-xs" />
                   {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
-                          active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                  <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
+                    <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
+                        const active = selectedWhatBringsYou.includes(item);
+                        return (
+                          <button
+                            key={item}
+                            type="button"
+                            onClick={() => setSelectedWhatBringsYou([item])}
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
+                              ? "bg-purple-600 border-purple-600 text-white"
+                              : "bg-purple-50 border-purple-200 text-purple-800"
+                              }`}
+                          >
+                            {item}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-              <button
+                  <button
                     type="button"
                     onClick={() => request({ method: "POST", url: `/support/tickets/${ticketId}/messages`, data: { text: replyText } })}
                     className="rounded-lg bg-purple-600 text-white px-2.5 py-1 text-xs"

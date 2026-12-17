@@ -20,6 +20,9 @@ const TRACKED_EVENTS = [
   "call_partner_recharging",
   "coin_recharged",
   "call_resumed_after_recharge",
+  "nearby_activity_created",
+  "activity_invitation_received",
+  "activity_invitation_accepted",
 ] as const;
 
 export function useSocketManager() {
