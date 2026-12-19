@@ -16,12 +16,23 @@ import {
   MessageCircle,
   CheckCircle2,
   Wallet,
+  Landmark,
+  Receipt,
 } from "lucide-react";
 import { useApiClient } from "@/lib/apiClient";
 import { useAppStore } from "@/store/useAppStore";
 import { JsonView } from "@/components/ui/JsonView";
 
-type ProfileSubView = "home" | "personal" | "security" | "scratch" | "support" | "settings";
+type ProfileSubView =
+  | "home"
+  | "personal"
+  | "security"
+  | "scratch"
+  | "support"
+  | "settings"
+  | "bank"
+  | "transactions"
+  | "add_fund";
 
 const PRIVACY_TOGGLES = [
   "twoFactorEnabled",
@@ -65,11 +76,25 @@ export function ProfileSupportTab() {
   const [appSettings, setAppSettings] = useState<Record<string, unknown>>({
     preferredLanguage: "en",
   });
-  const [ticketTopic, setTicketTopic] = useState("account");
+  const [ticketTopic, setTicketTopic] = useState("general");
   const [ticketSubject, setTicketSubject] = useState("QA Test Ticket");
   const [ticketMessage, setTicketMessage] = useState("Testing support flow");
   const [ticketId, setTicketId] = useState("");
+  const [ticketMessages, setTicketMessages] = useState<
+    Array<{ _id?: string; senderType?: string; text?: string }>
+  >([]);
   const [replyText, setReplyText] = useState("Follow-up message");
+  const [bankHolder, setBankHolder] = useState("Ayesha Khan");
+  const [bankName, setBankName] = useState("HDFC Bank");
+  const [accountNumber, setAccountNumber] = useState("123456789012");
+  const [confirmAccountNumber, setConfirmAccountNumber] = useState("123456789012");
+  const [ifscCode, setIfscCode] = useState("HDFC0001234");
+  const [accountType, setAccountType] = useState<"savings" | "current">("savings");
+  const [isPrimaryBank, setIsPrimaryBank] = useState(true);
+  const [fundAmount, setFundAmount] = useState("5000");
+  const [payMethod, setPayMethod] = useState<"upi" | "bank">("upi");
+  const [fundOrderId, setFundOrderId] = useState("");
+  const [activeScratchCard, setActiveScratchCard] = useState<Record<string, unknown> | null>(null);
 
   const meQuery = useQuery({
     queryKey: ["profile-me", activeToken],
@@ -124,7 +149,13 @@ export function ProfileSupportTab() {
   const scratchQuery = useQuery({
     queryKey: ["scratch-cards", activeToken],
     queryFn: () =>
-      request<{ data?: { cards?: Array<Record<string, unknown>>; unscratchedCount?: number } }>({
+      request<{
+        data?: {
+          scratchCards?: Array<Record<string, unknown>>;
+          cards?: Array<Record<string, unknown>>;
+          unscratchedCount?: number;
+        };
+      }>({
         url: "/scratch-cards",
       }),
     enabled: Boolean(activeToken && subView === "scratch"),
@@ -164,11 +195,28 @@ export function ProfileSupportTab() {
     enabled: false,
   });
 
+  const bankAccountsQuery = useQuery({
+    queryKey: ["bank-accounts", activeToken],
+    queryFn: () =>
+      request<{ data?: { bankAccounts?: Array<Record<string, unknown>> } }>({ url: "/bank-accounts" }),
+    enabled: Boolean(activeToken && subView === "bank"),
+  });
+
+  const transactionsQuery = useQuery({
+    queryKey: ["wallet-transactions", activeToken],
+    queryFn: () => request({ url: "/wallet/transactions" }),
+    enabled: Boolean(activeToken && subView === "transactions"),
+  });
+
   const meData = (meQuery.data?.data?.profile || meQuery.data?.data || {}) as Record<string, unknown>;
   const userObj = (meQuery.data?.data?.user || {}) as Record<string, unknown>;
   const unreadNotifs = Number(meQuery.data?.data?.unreadNotificationsCount ?? 0);
   const unscratchedCards = Number(meQuery.data?.data?.unscratchedScratchCardsCount ?? 0);
   const availableCoins = walletQuery.data?.data?.wallet?.availableCoins ?? 0;
+  const userRole = String(userObj.role || meData.role || "customer");
+  const userGender = String(meData.gender || "");
+  const isScratchEligible =
+    userRole === "customer" && (userGender === "Female" || userGender === "Woman");
 
   return (
     <div className="flex justify-center">
@@ -250,13 +298,22 @@ export function ProfileSupportTab() {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => request({ url: "/wallet/coin-transactions" })}
-                    className="rounded-full bg-white/20 hover:bg-white/30 px-3 py-1 text-[11px] font-semibold"
-                  >
-                    Transactions
-                  </button>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSubView("add_fund")}
+                      className="rounded-full bg-white text-purple-700 px-3 py-1 text-[11px] font-bold"
+                    >
+                      Add Fund
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSubView("transactions")}
+                      className="rounded-full bg-white/20 hover:bg-white/30 px-3 py-1 text-[11px] font-semibold"
+                    >
+                      Transactions
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -264,9 +321,13 @@ export function ProfileSupportTab() {
               <div className="rounded-2xl bg-white border border-purple-100 divide-y divide-purple-50 shadow-sm">
                 {[
                   { id: "personal", label: "Personal Information", icon: User, dot: false },
+                  { id: "bank", label: "Bank Accounts", icon: Landmark, dot: false },
+                  { id: "transactions", label: "All Transactions", icon: Receipt, dot: false },
                   { id: "security", label: "Security & Privacy", icon: Shield, dot: false },
                   { id: "notifications", label: "Notifications", icon: Bell, dot: unreadNotifs > 0 },
-                  { id: "scratch", label: "Scratch Cards", icon: Gift, dot: unscratchedCards > 0 },
+                  ...(isScratchEligible
+                    ? [{ id: "scratch", label: "Scratch Cards", icon: Gift, dot: unscratchedCards > 0 }]
+                    : []),
                   { id: "support", label: "Help & Support", icon: HelpCircle, dot: false },
                   { id: "settings", label: "Settings", icon: Settings, dot: false },
                 ].map((item) => {
@@ -769,91 +830,303 @@ export function ProfileSupportTab() {
             </div>
           )}
 
-          {subView === "scratch" && (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gray-800">
-                  Scratch Cards ({scratchQuery.data?.data?.unscratchedCount ?? 0} unscratched)
-                </span>
-                {/* I'm looking for (Editable from onboarding-options) */}
-                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                      const active = selectedWhatBringsYou.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => setSelectedWhatBringsYou([item])}
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                            }`}
-                        >
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
+          {subView === "add_fund" && (
+            <div className="space-y-3">
+              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2.5">
+                <div className="text-xs font-bold text-gray-800">Enter Amount</div>
+                <input
+                  value={fundAmount}
+                  onChange={(e) => setFundAmount(e.target.value)}
+                  placeholder="₹ Amount"
+                  className="w-full rounded-xl border border-purple-200 bg-purple-50/40 px-3 py-2 text-sm font-bold text-gray-900"
+                />
+                <div className="flex gap-1.5">
+                  {["1000", "2500", "5000", "10000"].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => setFundAmount(amt)}
+                      className={`flex-1 rounded-full py-1 text-[10px] font-semibold border ${
+                        fundAmount === amt
+                          ? "bg-purple-600 border-purple-600 text-white"
+                          : "bg-purple-50 border-purple-200 text-purple-700"
+                      }`}
+                    >
+                      ₹{amt}
+                    </button>
+                  ))}
                 </div>
+              </div>
 
+              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2">
+                <div className="text-xs font-bold text-gray-800">Select Payment Method</div>
                 <button
                   type="button"
-                  onClick={() => scratchQuery.refetch()}
-                  className="text-[11px] text-purple-600 font-semibold"
+                  onClick={() => setPayMethod("upi")}
+                  className={`w-full text-left rounded-xl border p-2.5 text-xs ${
+                    payMethod === "upi" ? "border-purple-600 bg-purple-50" : "border-purple-100"
+                  }`}
                 >
-                  Reload
+                  <div className="font-bold text-gray-900">UPI Transfer</div>
+                  <div className="text-[10px] text-gray-500">Instant</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPayMethod("bank")}
+                  className={`w-full text-left rounded-xl border p-2.5 text-xs ${
+                    payMethod === "bank" ? "border-purple-600 bg-purple-50" : "border-purple-100"
+                  }`}
+                >
+                  <div className="font-bold text-gray-900">Bank Account</div>
+                  <div className="text-[10px] text-gray-500">1–2 business days</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubView("bank")}
+                  className="text-[11px] font-semibold text-purple-600 hover:underline"
+                >
+                  + Add New Bank Account
                 </button>
               </div>
-              {((scratchQuery.data?.data?.cards as Array<Record<string, unknown>>) || []).map((c, i) => {
-                const cid = String(c.id || c._id || i);
-                return (
-                  <div key={cid} className="rounded-2xl bg-white border border-purple-100 p-3 flex items-center justify-between">
-                    <div>
-                      <div className="text-xs font-bold text-gray-900">
-                        {String(c.title || "Bonus Coins")} • {String(c.rewardCoins ?? 0)} Coins
-                      </div>
-                      <div className="text-[10px] text-gray-500">Status: {String(c.status || "unscratched")}</div>
-                    </div>
-                    {/* I'm looking for (Editable from onboarding-options) */}
-                    <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                      <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                          const active = selectedWhatBringsYou.includes(item);
-                          return (
-                            <button
-                              key={item}
-                              type="button"
-                              onClick={() => setSelectedWhatBringsYou([item])}
-                              className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                                ? "bg-purple-600 border-purple-600 text-white"
-                                : "bg-purple-50 border-purple-200 text-purple-800"
-                                }`}
-                            >
-                              {item}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
 
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await request<{ data?: { order?: { id?: string } } }>({
+                    method: "POST",
+                    url: "/wallet/create-order",
+                    data: { amount: Number(fundAmount) },
+                  });
+                  if (res?.data?.order?.id) setFundOrderId(res.data.order.id);
+                }}
+                className="w-full rounded-full bg-purple-600 text-white py-2 text-xs font-bold"
+              >
+                Confirm &amp; Add Amount →
+              </button>
+
+              {fundOrderId && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await request({
+                      method: "POST",
+                      url: "/payments/razorpay/verify",
+                      data: {
+                        razorpay_order_id: fundOrderId,
+                        razorpay_payment_id: `pay_qa_${Date.now()}`,
+                        razorpay_signature: "qa_sig",
+                      },
+                    });
+                    setFundOrderId("");
+                    walletQuery.refetch();
+                  }}
+                  className="w-full rounded-full bg-emerald-600 text-white py-2 text-xs font-bold"
+                >
+                  Verify Payment ({fundOrderId})
+                </button>
+              )}
+            </div>
+          )}
+
+          {subView === "bank" && (
+            <div className="space-y-3">
+              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2">
+                <div className="text-xs font-bold text-gray-800">Add New Bank Account</div>
+                <input value={bankHolder} onChange={(e) => setBankHolder(e.target.value)} placeholder="Account Holder Name" className="w-full rounded-lg border border-purple-200 px-2.5 py-1.5 text-xs" />
+                <input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Bank Name" className="w-full rounded-lg border border-purple-200 px-2.5 py-1.5 text-xs" />
+                <input value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="Account Number" className="w-full rounded-lg border border-purple-200 px-2.5 py-1.5 text-xs" />
+                <input value={confirmAccountNumber} onChange={(e) => setConfirmAccountNumber(e.target.value)} placeholder="Confirm Account Number" className="w-full rounded-lg border border-purple-200 px-2.5 py-1.5 text-xs" />
+                <div className="flex gap-1.5">
+                  <input value={ifscCode} onChange={(e) => setIfscCode(e.target.value)} placeholder="IFSC Code" className="flex-1 rounded-lg border border-purple-200 px-2.5 py-1.5 text-xs" />
+                  <button
+                    type="button"
+                    onClick={() => request({ url: `/bank-accounts/verify-ifsc/${ifscCode}` })}
+                    className="rounded-lg bg-purple-100 text-purple-700 px-2.5 py-1 text-[11px] font-semibold"
+                  >
+                    Verify
+                  </button>
+                </div>
+                <div className="flex gap-1.5">
+                  {(["savings", "current"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setAccountType(t)}
+                      className={`flex-1 rounded-full py-1 text-[11px] font-semibold capitalize border ${
+                        accountType === t
+                          ? "bg-purple-600 border-purple-600 text-white"
+                          : "bg-purple-50 border-purple-200 text-purple-700"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <label className="flex items-center gap-2 text-xs text-gray-700">
+                  <input type="checkbox" checked={isPrimaryBank} onChange={(e) => setIsPrimaryBank(e.target.checked)} />
+                  Set as default payout method
+                </label>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await request({
+                      method: "POST",
+                      url: "/bank-accounts",
+                      data: {
+                        accountHolderName: bankHolder,
+                        bankName,
+                        accountNumber,
+                        confirmAccountNumber,
+                        ifscCode,
+                        accountType,
+                        isPrimary: isPrimaryBank,
+                      },
+                    });
+                    bankAccountsQuery.refetch();
+                  }}
+                  className="w-full rounded-full bg-purple-600 text-white py-1.5 text-xs font-semibold"
+                >
+                  Save Bank Account →
+                </button>
+              </div>
+              {((bankAccountsQuery.data?.data?.bankAccounts as Array<Record<string, unknown>>) || []).map((b, i) => {
+                const bid = String(b.id || b._id || i);
+                return (
+                  <div key={bid} className="rounded-2xl bg-white border border-purple-100 p-3 flex items-center justify-between text-xs">
+                    <div>
+                      <div className="font-bold text-gray-900">{String(b.bankName || "Bank")}</div>
+                      <div className="text-[11px] text-gray-500">{String(b.accountNumber || "")}</div>
+                    </div>
                     <button
                       type="button"
-                      disabled={c.status === "scratched"}
                       onClick={async () => {
-                        await request({ method: "POST", url: `/scratch-cards/${cid}/scratch` });
-                        scratchQuery.refetch();
-                        walletQuery.refetch();
+                        await request({ method: "DELETE", url: `/bank-accounts/${bid}` });
+                        bankAccountsQuery.refetch();
                       }}
-                      className="rounded-full bg-purple-600 text-white px-3 py-1 text-[11px] font-semibold disabled:opacity-40"
+                      className="text-rose-600 font-semibold text-[11px]"
                     >
-                      {c.status === "scratched" ? "Scratched" : "Scratch!"}
+                      Delete
                     </button>
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {subView === "transactions" && (
+            <div className="space-y-2.5">
+              <div className="flex gap-2">
+                <button type="button" onClick={() => transactionsQuery.refetch()} className="flex-1 rounded-full bg-purple-600 text-white py-1.5 text-xs font-semibold">
+                  INR Transactions
+                </button>
+                <button type="button" onClick={() => request({ url: "/wallet/coin-transactions" })} className="flex-1 rounded-full border border-purple-200 bg-white text-purple-700 py-1.5 text-xs font-semibold">
+                  Coin Transactions
+                </button>
+              </div>
+              {transactionsQuery.data !== undefined && <JsonView data={transactionsQuery.data} maxHeight="260px" />}
+            </div>
+          )}
+
+          {subView === "scratch" && (
+            <div className="space-y-3">
+              {/* Total Rewards Banner */}
+              <div className="rounded-2xl bg-white border border-purple-200 p-4 flex items-center justify-between shadow-sm">
+                <div>
+                  <div className="text-xl font-bold text-gray-900">{availableCoins} Coins</div>
+                  <div className="text-[11px] text-gray-500">
+                    Total rewards • {scratchQuery.data?.data?.unscratchedCount ?? 0} unscratched
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => scratchQuery.refetch()}
+                  className="rounded-full bg-purple-100 text-purple-700 px-3 py-1 text-[11px] font-semibold"
+                >
+                  Reload
+                </button>
+              </div>
+
+              <div className="text-xs font-bold text-gray-800">Your rewards</div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(
+                  (scratchQuery.data?.data?.scratchCards as Array<Record<string, unknown>>) ||
+                  (scratchQuery.data?.data?.cards as Array<Record<string, unknown>>) ||
+                  []
+                ).map((c, i) => {
+                  const cid = String(c.id || c._id || i);
+                  const isScratched = c.status === "scratched";
+                  return (
+                    <button
+                      key={cid}
+                      type="button"
+                      onClick={() => !isScratched && setActiveScratchCard(c)}
+                      className={`rounded-2xl p-3 text-left transition border shadow-sm min-h-[110px] flex flex-col justify-between ${
+                        isScratched
+                          ? "bg-white border-purple-100 text-gray-900"
+                          : i % 2 === 0
+                          ? "bg-blue-600 border-blue-500 text-white"
+                          : "bg-amber-500 border-amber-400 text-white"
+                      }`}
+                    >
+                      <div className="flex justify-end">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                            isScratched ? "bg-purple-100 text-purple-700" : "bg-emerald-500 text-white"
+                          }`}
+                        >
+                          {isScratched ? "Claimed" : "New"}
+                        </span>
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold">
+                          {isScratched ? `${String(c.rewardCoins ?? 0)} Coins` : "Tap to Scratch"}
+                        </div>
+                        <div className={`text-[10px] ${isScratched ? "text-gray-500" : "text-white/80"}`}>
+                          {String(c.title || "Bonus Reward")}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Scratch Card Popup */}
+              {activeScratchCard && (
+                <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+                  <div className="w-full max-w-xs rounded-3xl bg-white p-5 text-center space-y-3 shadow-2xl text-gray-900">
+                    <div className="mx-auto h-10 w-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center">
+                      <Gift className="w-5 h-5" />
+                    </div>
+                    <h3 className="text-base font-bold text-gray-900">You&apos;ve Earned a Scratch Card!</h3>
+                    <p className="text-[11px] text-gray-500">
+                      Congratulations! You unlocked a new reward card. Scratch it now to reveal your prize.
+                    </p>
+                    <div className="mx-auto h-28 w-28 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-inner">
+                      {String(activeScratchCard.title || "Bonus Card")}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const cid = String(activeScratchCard.id || activeScratchCard._id || "");
+                        await request({ method: "POST", url: `/scratch-cards/${cid}/scratch` });
+                        setActiveScratchCard(null);
+                        scratchQuery.refetch();
+                        walletQuery.refetch();
+                      }}
+                      className="w-full rounded-full bg-purple-600 text-white py-2 text-xs font-bold"
+                    >
+                      Scratch Now
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveScratchCard(null)}
+                      className="text-xs text-gray-500 font-semibold"
+                    >
+                      Maybe Later
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -942,272 +1215,328 @@ export function ProfileSupportTab() {
           )}
 
           {subView === "security" && (
-            <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gray-800">Security & Privacy</span>
-                {/* I'm looking for (Editable from onboarding-options) */}
-                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                      const active = selectedWhatBringsYou.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => setSelectedWhatBringsYou([item])}
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                            }`}
-                        >
-                          {item}
-                        </button>
-                      );
-                    })}
+            <div className="space-y-3">
+              {/* Security Status Card */}
+              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="h-9 w-9 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center">
+                      <Shield className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                        Security Status
+                        <span className="rounded-full bg-purple-100 text-purple-700 px-2 py-0.5 text-[9px] font-bold">
+                          STRONG
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-gray-500">Protected with 2FA &amp; biometric lock</div>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => privacyQuery.refetch()}
+                    className="text-[10px] text-purple-600 font-semibold"
+                  >
+                    Refresh
+                  </button>
                 </div>
-
-                <button type="button" onClick={() => privacyQuery.refetch()} className="text-[11px] text-purple-600 font-semibold">
-                  Load
-                </button>
+                <div className="rounded-xl bg-emerald-50 px-3 py-1.5 flex items-center justify-between text-[11px]">
+                  <span className="text-gray-700 font-medium">Core Safeguards Enabled</span>
+                  <span className="font-bold text-purple-700">100%</span>
+                </div>
               </div>
-              <div className="grid grid-cols-1 gap-1.5 text-xs">
-                {PRIVACY_TOGGLES.map((key) => (
-                  <label key={key} className="flex items-center justify-between text-gray-700">
-                    <span>{key}</span>
+
+              {/* Account Protection */}
+              <div className="text-[11px] font-bold text-gray-700 px-1">Account Protection</div>
+              <div className="rounded-2xl bg-white border border-purple-100 divide-y divide-purple-50 shadow-sm">
+                {[
+                  { key: "twoFactorEnabled", title: "Two-Factor Authentication", sub: "SMS & Authenticator App" },
+                  { key: "biometricLockEnabled", title: "Face ID & Biometrics", sub: "Instant entry & unlock" },
+                  { key: "loginAlertsEnabled", title: "Login Alerts", sub: "Notify on new sign-in" },
+                ].map((item) => (
+                  <label key={item.key} className="flex items-center justify-between px-3 py-2.5 cursor-pointer">
+                    <div>
+                      <div className="text-xs font-semibold text-gray-900">{item.title}</div>
+                      <div className="text-[10px] text-gray-500">{item.sub}</div>
+                    </div>
                     <input
                       type="checkbox"
-                      checked={Boolean(privacy[key])}
-                      onChange={(e) => setPrivacy((p) => ({ ...p, [key]: e.target.checked }))}
+                      checked={Boolean(privacy[item.key])}
+                      onChange={(e) => setPrivacy((p) => ({ ...p, [item.key]: e.target.checked }))}
+                      className="accent-purple-600 h-4 w-4"
                     />
                   </label>
                 ))}
               </div>
-              {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                          ? "bg-purple-600 border-purple-600 text-white"
-                          : "bg-purple-50 border-purple-200 text-purple-800"
-                          }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-                </div>
+
+              {/* Discovery & Visibility */}
+              <div className="text-[11px] font-bold text-gray-700 px-1">Discovery &amp; Visibility</div>
+              <div className="rounded-2xl bg-white border border-purple-100 divide-y divide-purple-50 shadow-sm">
+                {[
+                  { key: "incognitoMode", title: "Incognito Ghost Mode", sub: "Browse invisibly on Radar", vip: true },
+                  { key: "showLocation", title: "Distance Visibility", sub: "Show city neighborhood only" },
+                  { key: "showOnlineStatus", title: "Active Status Indicator", sub: "Let matches see when online" },
+                  { key: "showReadReceipts", title: "Direct Read Receipts", sub: "Show checkmarks in chat" },
+                ].map((item) => (
+                  <label key={item.key} className="flex items-center justify-between px-3 py-2.5 cursor-pointer">
+                    <div>
+                      <div className="text-xs font-semibold text-gray-900 flex items-center gap-1.5">
+                        {item.title}
+                        {item.vip && (
+                          <span className="rounded bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[9px] font-bold">
+                            VIP
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-gray-500">{item.sub}</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(privacy[item.key])}
+                      onChange={(e) => setPrivacy((p) => ({ ...p, [item.key]: e.target.checked }))}
+                      className="accent-purple-600 h-4 w-4"
+                    />
+                  </label>
+                ))}
+              </div>
+
+              {/* Safety & Interactions */}
+              <div className="text-[11px] font-bold text-gray-700 px-1">Safety &amp; Interactions</div>
+              <div className="rounded-2xl bg-white border border-purple-100 divide-y divide-purple-50 shadow-sm">
+                <label className="flex items-center justify-between px-3 py-2.5 cursor-pointer">
+                  <div>
+                    <div className="text-xs font-semibold text-gray-900">Blur Album Media</div>
+                    <div className="text-[10px] text-gray-500">Screenshot &amp; media protection</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(privacy.screenshotProtection)}
+                    onChange={(e) => setPrivacy((p) => ({ ...p, screenshotProtection: e.target.checked }))}
+                    className="accent-purple-600 h-4 w-4"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => request({ url: "/blocks" })}
+                  className="w-full flex items-center justify-between px-3 py-2.5 text-left hover:bg-purple-50/50"
+                >
+                  <div>
+                    <div className="text-xs font-semibold text-gray-900">Blocked Accounts</div>
+                    <div className="text-[10px] text-gray-500">View restricted accounts (GET /blocks)</div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-gray-400" />
+                </button>
               </div>
 
               <button
                 type="button"
                 onClick={() => request({ method: "PUT", url: "/security/privacy", data: privacy })}
-                className="w-full rounded-full bg-purple-600 text-white py-1.5 text-xs font-semibold"
+                className="w-full rounded-full bg-purple-600 text-white py-2 text-xs font-bold"
               >
-                Save Privacy (PUT /security/privacy)
+                Save Security Settings (PUT /security/privacy)
               </button>
-              <div className="flex gap-2">
-                {/* I'm looking for (Editable from onboarding-options) */}
-                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                      const active = selectedWhatBringsYou.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => setSelectedWhatBringsYou([item])}
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                            }`}
-                        >
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
 
-                <button
-                  type="button"
-                  onClick={() => request({ method: "POST", url: "/security/pause", data: { mode: "pause", reason: "QA" } })}
-                  className="flex-1 rounded-full border border-purple-200 py-1 text-[11px] font-semibold"
-                >
-                  Pause
-                </button>
-                {/* I'm looking for (Editable from onboarding-options) */}
-                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                      const active = selectedWhatBringsYou.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => setSelectedWhatBringsYou([item])}
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                            }`}
-                        >
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+              <button
+                type="button"
+                onClick={() => request({ method: "POST", url: "/security/pause", data: { mode: "pause", reason: "QA" } })}
+                className="w-full rounded-full bg-purple-700 text-white py-2 text-xs font-bold"
+              >
+                Pause &amp; Deactivate Account
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => request({ method: "POST", url: "/security/resume" })}
-                  className="flex-1 rounded-full border border-purple-200 py-1 text-[11px] font-semibold"
-                >
-                  Resume
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  request({
+                    method: "DELETE",
+                    url: "/security/account",
+                    data: { confirmText: "DELETE", reason: "QA cleanup" },
+                  })
+                }
+                className="w-full rounded-full bg-rose-50 text-rose-600 py-2 text-xs font-bold"
+              >
+                Permanently Delete Profile
+              </button>
             </div>
           )}
 
           {subView === "support" && (
-            <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2.5">
-              <div className="flex gap-2">
-                {/* I'm looking for (Editable from onboarding-options) */}
-                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                      const active = selectedWhatBringsYou.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => setSelectedWhatBringsYou([item])}
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                            }`}
-                        >
-                          {item}
-                        </button>
-                      );
-                    })}
+            <div className="space-y-3">
+              {!ticketId ? (
+                <>
+                  <div className="text-center text-sm font-bold text-gray-900">How can we help?</div>
+                  <div className="flex gap-1.5">
+                    <input
+                      value={ticketSubject}
+                      onChange={(e) => setTicketSubject(e.target.value)}
+                      placeholder="Search articles, questions, billing..."
+                      className="flex-1 rounded-full border border-purple-200 bg-white px-3.5 py-2 text-xs text-gray-800 outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => topicsQuery.refetch()}
+                      className="rounded-full bg-purple-100 text-purple-700 px-3 py-1 text-[11px] font-semibold"
+                    >
+                      Search
+                    </button>
                   </div>
-                </div>
 
-                <button type="button" onClick={() => topicsQuery.refetch()} className="flex-1 rounded-full border border-purple-200 py-1 text-[11px] font-semibold">
-                  Topics
-                </button>
-                {/* I'm looking for (Editable from onboarding-options) */}
-                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                      const active = selectedWhatBringsYou.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => setSelectedWhatBringsYou([item])}
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                            }`}
-                        >
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <button type="button" onClick={() => ticketsQuery.refetch()} className="flex-1 rounded-full border border-purple-200 py-1 text-[11px] font-semibold">
-                  My Tickets
-                </button>
-              </div>
-              <input value={ticketTopic} onChange={(e) => setTicketTopic(e.target.value)} placeholder="Topic" className="w-full rounded-lg border border-purple-200 px-2.5 py-1 text-xs" />
-              <input value={ticketSubject} onChange={(e) => setTicketSubject(e.target.value)} placeholder="Subject" className="w-full rounded-lg border border-purple-200 px-2.5 py-1 text-xs" />
-              <input value={ticketMessage} onChange={(e) => setTicketMessage(e.target.value)} placeholder="Message" className="w-full rounded-lg border border-purple-200 px-2.5 py-1 text-xs" />
-              {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Browse Topics</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { id: "account_verification", label: "Account & Verification" },
+                      { id: "coins_billing", label: "Coins & Billing" },
+                      { id: "safety_reporting", label: "Safety & Reporting" },
+                      { id: "calls_chats", label: "Chats & Invites" },
+                    ].map((t) => (
                       <button
-                        key={item}
+                        key={t.id}
                         type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                          ? "bg-purple-600 border-purple-600 text-white"
-                          : "bg-purple-50 border-purple-200 text-purple-800"
-                          }`}
+                        onClick={() => {
+                          setTicketTopic(t.id);
+                          topicsQuery.refetch();
+                        }}
+                        className={`rounded-2xl border p-3 text-left text-xs font-semibold transition ${
+                          ticketTopic === t.id
+                            ? "border-purple-600 bg-purple-50 text-purple-900"
+                            : "border-purple-100 bg-white text-gray-800"
+                        }`}
                       >
-                        {item}
+                        {t.label}
                       </button>
-                    );
-                  })}
-                </div>
-              </div>
+                    ))}
+                  </div>
 
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await request<{ data?: { ticket?: { id?: string } } }>({
-                    method: "POST",
-                    url: "/support/tickets",
-                    data: { topic: ticketTopic, subject: ticketSubject, message: ticketMessage, priority: "medium" },
-                  });
-                  if (res?.data?.ticket?.id) setTicketId(res.data.ticket.id);
-                }}
-                className="w-full rounded-full bg-purple-600 text-white py-1.5 text-xs font-semibold"
-              >
-                Create Ticket
-              </button>
-              {ticketId && (
-                <div className="flex gap-1.5">
-                  <input value={replyText} onChange={(e) => setReplyText(e.target.value)} className="flex-1 rounded-lg border border-purple-200 px-2 py-1 text-xs" />
-                  {/* I'm looking for (Editable from onboarding-options) */}
-                  <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                    <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                        const active = selectedWhatBringsYou.includes(item);
-                        return (
-                          <button
-                            key={item}
-                            type="button"
-                            onClick={() => setSelectedWhatBringsYou([item])}
-                            className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                              ? "bg-purple-600 border-purple-600 text-white"
-                              : "bg-purple-50 border-purple-200 text-purple-800"
-                              }`}
-                          >
-                            {item}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                    Frequently Asked Questions
+                  </div>
+                  <div className="rounded-2xl bg-white border border-purple-100 divide-y divide-purple-50 text-xs text-gray-700">
+                    {[
+                      "How do coins and chat billing work?",
+                      "How do I verify my profile photos?",
+                      "How do I discreetly block or report someone?",
+                      "Can I pause my account temporarily?",
+                    ].map((q) => (
+                      <div key={q} className="px-3 py-2.5 flex items-center justify-between">
+                        <span>{q}</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                      </div>
+                    ))}
                   </div>
 
                   <button
                     type="button"
-                    onClick={() => request({ method: "POST", url: `/support/tickets/${ticketId}/messages`, data: { text: replyText } })}
-                    className="rounded-lg bg-purple-600 text-white px-2.5 py-1 text-xs"
+                    onClick={async () => {
+                      const res = await request<{
+                        data?: {
+                          ticket?: {
+                            id?: string;
+                            _id?: string;
+                            messages?: Array<{ _id?: string; senderType?: string; text?: string }>;
+                          };
+                        };
+                      }>({
+                        method: "POST",
+                        url: "/support/tickets",
+                        data: {
+                          topic: ticketTopic,
+                          subject: ticketSubject || "Live Support",
+                          message: ticketMessage,
+                          priority: "medium",
+                        },
+                      });
+                      const tid = res?.data?.ticket?.id || res?.data?.ticket?._id;
+                      if (tid) setTicketId(tid);
+                      if (res?.data?.ticket?.messages) setTicketMessages(res.data.ticket.messages);
+                    }}
+                    className="w-full rounded-full bg-purple-600 text-white py-2.5 text-xs font-bold flex items-center justify-center gap-1.5"
                   >
-                    Reply
+                    <MessageCircle className="w-4 h-4" /> Chat with Support
                   </button>
+                </>
+              ) : (
+                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-3">
+                  <div className="flex items-center justify-between border-b border-purple-50 pb-2">
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-8 rounded-full bg-purple-600 text-white flex items-center justify-center text-xs font-bold">
+                        L
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-gray-900">Leo • Support</div>
+                        <div className="text-[10px] text-emerald-600 font-semibold">Online</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await request({ method: "PATCH", url: `/support/tickets/${ticketId}/close` });
+                        setTicketId("");
+                      }}
+                      className="text-[10px] text-rose-600 font-semibold"
+                    >
+                      Close Ticket
+                    </button>
+                  </div>
+
+                  <div className="space-y-2 text-xs max-h-60 overflow-y-auto">
+                    {ticketMessages.length === 0 ? (
+                      <div className="rounded-2xl rounded-tl-none bg-purple-50 p-2.5 text-gray-800 max-w-[85%]">
+                        Hi! How can we help you today?
+                      </div>
+                    ) : (
+                      ticketMessages.map((m, idx) => (
+                        <div
+                          key={m._id || idx}
+                          className={`rounded-2xl p-2.5 max-w-[85%] ${
+                            m.senderType === "user"
+                              ? "ml-auto rounded-tr-none bg-purple-600 text-white"
+                              : "rounded-tl-none bg-purple-50 text-gray-800"
+                          }`}
+                        >
+                          {m.text}
+                        </div>
+                      ))
+                    )}
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {["Coin recharge", "Verification", "Billing", "Safety"].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => setReplyText(chip)}
+                          className="rounded-full border border-purple-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-purple-700"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex gap-1.5 pt-1">
+                    <input
+                      value={replyText}
+                      onChange={(e) => setReplyText(e.target.value)}
+                      placeholder="Type a message..."
+                      className="flex-1 rounded-full border border-purple-200 px-3 py-1.5 text-xs outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await request<{
+                          data?: { ticket?: { messages?: Array<{ _id?: string; senderType?: string; text?: string }> } };
+                        }>({
+                          method: "POST",
+                          url: `/support/tickets/${ticketId}/messages`,
+                          data: { text: replyText },
+                        });
+                        if (res?.data?.ticket?.messages) setTicketMessages(res.data.ticket.messages);
+                        setReplyText("");
+                      }}
+                      className="rounded-full bg-purple-600 text-white px-3.5 py-1.5 text-xs font-bold"
+                    >
+                      Send
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

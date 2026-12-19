@@ -23,6 +23,7 @@ const TRACKED_EVENTS = [
   "nearby_activity_created",
   "activity_invitation_received",
   "activity_invitation_accepted",
+  "bonus:new",
 ] as const;
 
 export function useSocketManager() {
