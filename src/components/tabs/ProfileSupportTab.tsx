@@ -22,6 +22,7 @@ import {
 import { useApiClient } from "@/lib/apiClient";
 import { useAppStore } from "@/store/useAppStore";
 import { JsonView } from "@/components/ui/JsonView";
+import { openRazorpayCheckout } from "@/lib/razorpay";
 
 type ProfileSubView =
   | "home"
@@ -926,17 +927,39 @@ export function ProfileSupportTab() {
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await request<{ data?: { orderId?: string; order?: { id?: string } } }>({
+                  const res = await request<{
+                    data?: { keyId?: string; orderId?: string; amount?: number; currency?: string };
+                  }>({
                     method: "POST",
                     url: "/wallet/create-order",
                     data: { customCoins: Number(fundAmount) },
                   });
-                  const oid = res?.data?.orderId || res?.data?.order?.id;
-                  if (oid) setFundOrderId(oid);
+                  const d = res?.data;
+                  if (d?.keyId && d?.orderId && d?.amount) {
+                    setFundOrderId(d.orderId);
+                    openRazorpayCheckout(
+                      {
+                        keyId: d.keyId,
+                        orderId: d.orderId,
+                        amount: d.amount,
+                        currency: d.currency || "INR",
+                        description: `Buy ${fundAmount} Coins`,
+                      },
+                      async (rzpRes) => {
+                        await request({
+                          method: "POST",
+                          url: "/wallet/verify-order",
+                          data: rzpRes,
+                        });
+                        setFundOrderId("");
+                        walletQuery.refetch();
+                      }
+                    );
+                  }
                 }}
                 className="w-full rounded-full bg-purple-600 text-white py-2 text-xs font-bold"
               >
-                Confirm &amp; Add Amount →
+                Confirm &amp; Pay with Razorpay →
               </button>
 
               {fundOrderId && (
