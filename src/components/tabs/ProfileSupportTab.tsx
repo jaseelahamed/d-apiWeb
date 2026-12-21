@@ -926,12 +926,13 @@ export function ProfileSupportTab() {
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await request<{ data?: { order?: { id?: string } } }>({
+                  const res = await request<{ data?: { orderId?: string; order?: { id?: string } } }>({
                     method: "POST",
                     url: "/wallet/create-order",
-                    data: { amount: Number(fundAmount) },
+                    data: { customCoins: Number(fundAmount) },
                   });
-                  if (res?.data?.order?.id) setFundOrderId(res.data.order.id);
+                  const oid = res?.data?.orderId || res?.data?.order?.id;
+                  if (oid) setFundOrderId(oid);
                 }}
                 className="w-full rounded-full bg-purple-600 text-white py-2 text-xs font-bold"
               >

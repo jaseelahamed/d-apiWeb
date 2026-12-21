@@ -190,13 +190,15 @@ export function TopEnvBar() {
               />
               <button
                 type="button"
+                disabled={!orderId}
                 onClick={async () => {
-                  const res = await request<{ data?: { order?: { id?: string } } }>({
+                  const res = await request<{ data?: { orderId?: string; order?: { id?: string } } }>({
                     method: "POST",
                     url: "/wallet/create-order",
                     data: { customCoins: Number(customCoins) },
                   });
-                  if (res?.data?.order?.id) setOrderId(res.data.order.id);
+                  const oid = res?.data?.orderId || res?.data?.order?.id;
+                  if (oid) setOrderId(oid);
                 }}
                 className="qa-btn qa-btn-primary shrink-0 text-xs"
               >
@@ -212,6 +214,7 @@ export function TopEnvBar() {
               />
               <button
                 type="button"
+                disabled={!orderId}
                 onClick={async () => {
                   await request({
                     method: "POST",
