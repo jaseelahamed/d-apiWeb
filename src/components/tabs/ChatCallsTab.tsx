@@ -121,6 +121,7 @@ export function ChatCallsTab() {
   const [packageId, setPackageId] = useState("");
   const [customCoins, setCustomCoins] = useState("100");
   const [razorpayOrderId, setRazorpayOrderId] = useState("");
+  const [viewOnceUrl, setViewOnceUrl] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 

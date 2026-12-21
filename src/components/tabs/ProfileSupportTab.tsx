@@ -32,7 +32,12 @@ type ProfileSubView =
   | "settings"
   | "bank"
   | "transactions"
-  | "add_fund";
+  | "add_fund"
+  | "terms"
+  | "privacy_policy"
+  | "pause"
+  | "blocked"
+  | "delete_account";
 
 const PRIVACY_TOGGLES = [
   "twoFactorEnabled",
@@ -95,6 +100,10 @@ export function ProfileSupportTab() {
   const [payMethod, setPayMethod] = useState<"upi" | "bank">("upi");
   const [fundOrderId, setFundOrderId] = useState("");
   const [activeScratchCard, setActiveScratchCard] = useState<Record<string, unknown> | null>(null);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [pauseReason, setPauseReason] = useState("Taking a break");
+  const [deleteReason, setDeleteReason] = useState("Found a partner");
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
 
   const meQuery = useQuery({
     queryKey: ["profile-me", activeToken],
@@ -164,11 +173,36 @@ export function ProfileSupportTab() {
   const settingsQuery = useQuery({
     queryKey: ["profile-settings", activeToken],
     queryFn: async () => {
-      const res = await request<{ data?: Record<string, unknown> }>({ url: "/profile/settings" });
+      const res = await request<{ data?: Record<string, unknown> }>({ url: "/security/privacy" });
       if (res?.data) setAppSettings(res.data);
       return res;
     },
     enabled: Boolean(activeToken && subView === "settings"),
+  });
+
+  const termsQuery = useQuery({
+    queryKey: ["legal-terms"],
+    queryFn: () =>
+      request<{ data?: { title?: string; intro?: string; lastUpdated?: string; sections?: Array<{ title?: string; body?: string }> } }>({
+        url: "/legal/terms",
+      }),
+    enabled: subView === "terms",
+  });
+
+  const legalPrivacyQuery = useQuery({
+    queryKey: ["legal-privacy"],
+    queryFn: () =>
+      request<{ data?: { title?: string; intro?: string; lastUpdated?: string; sections?: Array<{ title?: string; body?: string }> } }>({
+        url: "/legal/privacy",
+      }),
+    enabled: subView === "privacy_policy",
+  });
+
+  const blocksQuery = useQuery({
+    queryKey: ["blocked-users", activeToken],
+    queryFn: () =>
+      request<{ data?: { blocks?: Array<Record<string, unknown>> } }>({ url: "/blocks" }),
+    enabled: Boolean(activeToken && subView === "blocked"),
   });
 
   const privacyQuery = useQuery({
@@ -1131,85 +1165,290 @@ export function ProfileSupportTab() {
           )}
 
           {subView === "settings" && (
-            <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gray-800">App Settings</span>
-                {/* I'm looking for (Editable from onboarding-options) */}
-                <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                  <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                      const active = selectedWhatBringsYou.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => setSelectedWhatBringsYou([item])}
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                            ? "bg-purple-600 border-purple-600 text-white"
-                            : "bg-purple-50 border-purple-200 text-purple-800"
-                            }`}
-                        >
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => settingsQuery.refetch()}
-                  className="text-[11px] text-purple-600 font-semibold"
-                >
-                  Load
-                </button>
+            <div className="space-y-3">
+              {/* Account & Preferences */}
+              <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-1">
+                Account &amp; Preferences
               </div>
-              <input
-                value={String(appSettings.preferredLanguage || "en")}
-                onChange={(e) => setAppSettings((s) => ({ ...s, preferredLanguage: e.target.value }))}
-                placeholder="Preferred Language (en)"
-                className="w-full rounded-lg border border-purple-200 px-2.5 py-1.5 text-xs text-gray-800"
-              />
-              {APP_SETTINGS_TOGGLES.map((k) => (
-                <label key={k} className="flex items-center justify-between text-xs text-gray-700">
-                  <span>{k}</span>
+              <div className="rounded-2xl bg-white border border-purple-100 divide-y divide-purple-50 shadow-sm">
+                <div className="flex items-center justify-between px-3 py-2.5">
+                  <div>
+                    <div className="text-xs font-semibold text-gray-900">Language</div>
+                    <div className="text-[10px] text-gray-500">App display language</div>
+                  </div>
+                  <select
+                    value={String(appSettings.language || appSettings.preferredLanguage || "en")}
+                    onChange={(e) => setAppSettings((s) => ({ ...s, language: e.target.value }))}
+                    className="rounded-lg border border-purple-200 px-2 py-1 text-xs text-gray-800"
+                  >
+                    <option value="en">English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="ml">Malayalam</option>
+                  </select>
+                </div>
+                <label className="flex items-center justify-between px-3 py-2.5 cursor-pointer">
+                  <div>
+                    <div className="text-xs font-semibold text-gray-900">Show Online Status</div>
+                    <div className="text-[10px] text-gray-500">Let others see when you&apos;re active</div>
+                  </div>
                   <input
                     type="checkbox"
-                    checked={Boolean(appSettings[k])}
-                    onChange={(e) => setAppSettings((s) => ({ ...s, [k]: e.target.checked }))}
+                    checked={Boolean(appSettings.showOnlineStatus ?? true)}
+                    onChange={(e) => setAppSettings((s) => ({ ...s, showOnlineStatus: e.target.checked }))}
+                    className="accent-purple-600 h-4 w-4"
                   />
                 </label>
-              ))}
-              {/* I'm looking for (Editable from onboarding-options) */}
-              <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-1.5">
-                <div className="text-xs font-bold text-gray-800">I&apos;m looking for</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(optionsQuery.data?.data?.whatBringsYou || selectedWhatBringsYou).map((item) => {
-                    const active = selectedWhatBringsYou.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSelectedWhatBringsYou([item])}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${active
-                          ? "bg-purple-600 border-purple-600 text-white"
-                          : "bg-purple-50 border-purple-200 text-purple-800"
-                          }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-                </div>
+                <label className="flex items-center justify-between px-3 py-2.5 cursor-pointer">
+                  <div>
+                    <div className="text-xs font-semibold text-gray-900">Discoverable on Radar</div>
+                    <div className="text-[10px] text-gray-500">Appear in Nearby Radar</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(appSettings.discoverableOnRadar ?? true)}
+                    onChange={(e) => setAppSettings((s) => ({ ...s, discoverableOnRadar: e.target.checked }))}
+                    className="accent-purple-600 h-4 w-4"
+                  />
+                </label>
               </div>
 
               <button
                 type="button"
-                onClick={() => request({ method: "PUT", url: "/profile/settings", data: appSettings })}
+                onClick={() =>
+                  request({
+                    method: "PUT",
+                    url: "/security/privacy",
+                    data: {
+                      language: appSettings.language || "en",
+                      showOnlineStatus: Boolean(appSettings.showOnlineStatus ?? true),
+                      discoverableOnRadar: Boolean(appSettings.discoverableOnRadar ?? true),
+                    },
+                  })
+                }
                 className="w-full rounded-full bg-purple-600 text-white py-1.5 text-xs font-semibold"
               >
-                Save Settings (PUT /profile/settings)
+                Save Settings (PUT /security/privacy)
+              </button>
+
+              {/* App & Legal */}
+              <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-1">
+                App &amp; Legal
+              </div>
+              <div className="rounded-2xl bg-white border border-purple-100 divide-y divide-purple-50 shadow-sm">
+                {[
+                  { id: "terms", label: "Terms & Conditions" },
+                  { id: "privacy_policy", label: "Privacy Policy" },
+                  { id: "blocked", label: "Blocked Users" },
+                  { id: "pause", label: "Pause / Deactivate Account" },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSubView(item.id as ProfileSubView)}
+                    className="w-full flex items-center justify-between px-3 py-2.5 text-xs font-semibold text-gray-800 hover:bg-purple-50/50"
+                  >
+                    <span>{item.label}</span>
+                    <ChevronRight className="w-4 h-4 text-gray-400" />
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowLogoutModal(true)}
+                className="w-full rounded-full border border-rose-200 bg-white text-rose-600 py-2 text-xs font-bold"
+              >
+                Log Out
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSubView("delete_account")}
+                className="w-full text-center text-xs font-bold text-rose-600 py-1"
+              >
+                Delete Account
+              </button>
+
+              {showLogoutModal && (
+                <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+                  <div className="w-full max-w-xs rounded-3xl bg-white p-5 text-center space-y-3 shadow-2xl text-gray-900">
+                    <h3 className="text-base font-bold">Log Out?</h3>
+                    <p className="text-[11px] text-gray-500">
+                      Are you sure you want to log out of your account?
+                    </p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await request({ method: "POST", url: "/auth/logout" });
+                        setShowLogoutModal(false);
+                      }}
+                      className="w-full rounded-full bg-rose-50 text-rose-600 py-2 text-xs font-bold"
+                    >
+                      Log Out Current Device
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await request({ method: "POST", url: "/auth/logout-all" });
+                        setShowLogoutModal(false);
+                      }}
+                      className="w-full rounded-full bg-rose-600 text-white py-2 text-xs font-bold"
+                    >
+                      Log Out All Devices
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowLogoutModal(false)}
+                      className="text-xs text-gray-500 font-semibold"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {subView === "terms" && (
+            <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2.5 text-xs text-gray-700">
+              <div className="font-bold text-sm text-gray-900">
+                {termsQuery.data?.data?.title || "Terms & Conditions"}
+              </div>
+              {termsQuery.data?.data?.lastUpdated && (
+                <div className="text-[10px] text-purple-600 font-semibold">
+                  Last updated: {termsQuery.data.data.lastUpdated}
+                </div>
+              )}
+              <p className="text-[11px]">{termsQuery.data?.data?.intro || "Loading..."}</p>
+              {(termsQuery.data?.data?.sections || []).map((s, i) => (
+                <div key={i} className="rounded-xl bg-purple-50/40 p-2.5 space-y-1">
+                  <div className="font-bold text-gray-900">{s.title}</div>
+                  <p className="text-[11px] text-gray-600">{s.body}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {subView === "privacy_policy" && (
+            <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-2.5 text-xs text-gray-700">
+              <div className="font-bold text-sm text-gray-900">
+                {legalPrivacyQuery.data?.data?.title || "Privacy Policy"}
+              </div>
+              {legalPrivacyQuery.data?.data?.lastUpdated && (
+                <div className="text-[10px] text-purple-600 font-semibold">
+                  Last updated: {legalPrivacyQuery.data.data.lastUpdated}
+                </div>
+              )}
+              <p className="text-[11px]">{legalPrivacyQuery.data?.data?.intro || "Loading..."}</p>
+              {(legalPrivacyQuery.data?.data?.sections || []).map((s, i) => (
+                <div key={i} className="rounded-xl bg-purple-50/40 p-2.5 space-y-1">
+                  <div className="font-bold text-gray-900">{s.title}</div>
+                  <p className="text-[11px] text-gray-600">{s.body}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {subView === "pause" && (
+            <div className="rounded-2xl bg-white border border-purple-100 p-3 space-y-3">
+              <div className="text-xs font-bold text-gray-900">Why are you pausing?</div>
+              {["Taking a break", "Met someone special", "Too many notifications", "Other"].map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setPauseReason(r)}
+                  className={`w-full text-left rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    pauseReason === r ? "border-purple-600 bg-purple-50 text-purple-900" : "border-purple-100 text-gray-700"
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => request({ method: "POST", url: "/security/pause", data: { mode: "pause", reason: pauseReason } })}
+                className="w-full rounded-full bg-purple-600 text-white py-2 text-xs font-bold"
+              >
+                Pause My Account
+              </button>
+              <button
+                type="button"
+                onClick={() => request({ method: "POST", url: "/security/resume" })}
+                className="w-full rounded-full border border-purple-200 text-purple-700 py-2 text-xs font-bold"
+              >
+                Resume Account
+              </button>
+            </div>
+          )}
+
+          {subView === "blocked" && (
+            <div className="space-y-2.5">
+              {((blocksQuery.data?.data?.blocks as Array<Record<string, unknown>>) || []).length === 0 ? (
+                <div className="rounded-2xl bg-white border border-purple-100 p-4 text-center text-xs text-gray-500">
+                  No blocked users.
+                </div>
+              ) : (
+                ((blocksQuery.data?.data?.blocks as Array<Record<string, unknown>>) || []).map((b, i) => {
+                  const uid = String(b.blockedUserId || b.id || b._id || i);
+                  return (
+                    <div key={uid} className="rounded-2xl bg-white border border-purple-100 p-3 flex items-center justify-between text-xs">
+                      <span className="font-bold text-gray-900">{String(b.name || uid)}</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await request({ method: "DELETE", url: `/blocks/${uid}` });
+                          blocksQuery.refetch();
+                        }}
+                        className="rounded-full bg-purple-100 text-purple-700 px-3 py-1 text-[11px] font-semibold"
+                      >
+                        Unblock
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {subView === "delete_account" && (
+            <div className="rounded-2xl bg-white border border-rose-200 p-3 space-y-3">
+              <div className="text-xs font-bold text-rose-600">Permanent Action — Why are you leaving?</div>
+              {["Found a partner", "Privacy concerns", "Not enough matches", "Other"].map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setDeleteReason(r)}
+                  className={`w-full text-left rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    deleteReason === r ? "border-rose-500 bg-rose-50 text-rose-900" : "border-purple-100 text-gray-700"
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+              <label className="flex items-center gap-2 text-xs text-gray-700">
+                <input type="checkbox" checked={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.checked)} />
+                I understand that this action is permanent and irreversible.
+              </label>
+              <button
+                type="button"
+                disabled={!deleteConfirm}
+                onClick={() =>
+                  request({
+                    method: "DELETE",
+                    url: "/security/account",
+                    data: { reason: deleteReason, confirmText: "DELETE" },
+                  })
+                }
+                className="w-full rounded-full bg-rose-600 text-white py-2 text-xs font-bold disabled:opacity-40"
+              >
+                Permanently Delete Account
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubView("settings")}
+                className="w-full rounded-full border border-purple-200 text-gray-700 py-2 text-xs font-bold"
+              >
+                Keep My Account
               </button>
             </div>
           )}

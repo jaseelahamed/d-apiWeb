@@ -26,14 +26,32 @@ const TABS: { id: AppTab; label: string; icon: React.ComponentType<{ className?:
 ];
 
 export default function HomePage() {
-  const { activeTab, setActiveTab, lastSocketEvent } = useAppStore();
+  const { activeTab, setActiveTab, lastSocketEvent, apiLogs } = useAppStore();
   const [newBonus, setNewBonus] = useState<{
     name?: string;
     description?: string;
     rewardAmountInr?: number;
     endDate?: string;
   } | null>(null);
+  const [viewOncePhoto, setViewOncePhoto] = useState<string | null>(null);
+  const [lastViewOnceLogId, setLastViewOnceLogId] = useState<string>("");
   useSocketManager();
+
+  useEffect(() => {
+    const latest = apiLogs[0];
+    if (
+      latest &&
+      latest.id !== lastViewOnceLogId &&
+      latest.url.includes("/view-once") &&
+      latest.status === 200
+    ) {
+      const mediaUrl = (latest.responseBody as { data?: { mediaUrl?: string } })?.data?.mediaUrl;
+      if (mediaUrl) {
+        setLastViewOnceLogId(latest.id);
+        setViewOncePhoto(mediaUrl);
+      }
+    }
+  }, [apiLogs, lastViewOnceLogId]);
 
   useEffect(() => {
     if (lastSocketEvent?.event === "bonus:new" && lastSocketEvent.payload) {
@@ -43,6 +61,21 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      {viewOncePhoto && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-4 text-center space-y-3 shadow-2xl text-gray-900">
+            <div className="text-xs font-bold text-purple-700">View-Once Photo (Opened!)</div>
+            <img src={viewOncePhoto} alt="View Once" className="w-full max-h-80 object-contain rounded-2xl" />
+            <button
+              type="button"
+              onClick={() => setViewOncePhoto(null)}
+              className="w-full rounded-full bg-purple-600 text-white py-2 text-xs font-bold"
+            >
+              Close &amp; Burn
+            </button>
+          </div>
+        </div>
+      )}
       {newBonus && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white p-5 text-center space-y-3 shadow-2xl text-gray-900">

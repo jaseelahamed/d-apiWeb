@@ -44,6 +44,7 @@ export function FeedTab() {
   const [unlockPostId, setUnlockPostId] = useState("");
   const [unlockOrderId, setUnlockOrderId] = useState("");
   const [viewMode, setViewMode] = useState<"feed" | "profile">("feed");
+  const [savedPostsModal, setSavedPostsModal] = useState<Array<Record<string, unknown>> | null>(null);
 
   const activeExecsQuery = useQuery({
     queryKey: ["active-executives", activeToken],
@@ -107,6 +108,42 @@ export function FeedTab() {
 
   return (
     <div className="flex justify-center">
+      {savedPostsModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-4 space-y-3 shadow-2xl text-gray-900 max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-purple-100 pb-2">
+              <span className="text-sm font-bold text-gray-900">
+                Saved Posts ({savedPostsModal.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => setSavedPostsModal(null)}
+                className="text-xs text-gray-500 font-semibold"
+              >
+                Close
+              </button>
+            </div>
+            <div className="overflow-y-auto space-y-2.5 pr-1">
+              {savedPostsModal.length === 0 ? (
+                <p className="text-xs text-gray-500 text-center py-6">No saved posts yet.</p>
+              ) : (
+                savedPostsModal.map((p, i) => (
+                  <div key={String(p.id || p._id || i)} className="rounded-2xl border border-purple-100 overflow-hidden bg-purple-50/30">
+                    {Boolean(p.mediaUrl || p.previewImageUrl) && (
+                      <img
+                        src={String(p.mediaUrl || p.previewImageUrl)}
+                        alt="Saved"
+                        className="w-full h-40 object-cover"
+                      />
+                    )}
+                    <p className="p-2.5 text-xs text-gray-800">{String(p.text || "")}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {viewMode === "feed" ? (
       <div className="w-full max-w-[420px] rounded-[28px] border-4 border-[#243047] bg-[#f8f4ff] text-gray-900 shadow-2xl overflow-hidden">
         {/* Mobile Top Bar */}
@@ -117,13 +154,27 @@ export function FeedTab() {
             </div>
             <span className="font-bold text-sm text-gray-900">Home Feed</span>
           </div>
-          <button
-            type="button"
-            onClick={() => feedQuery.refetch()}
-            className="rounded-full bg-purple-100 text-purple-700 px-3 py-1 text-[11px] font-semibold hover:bg-purple-200"
-          >
-            Refresh
-          </button>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await request<{ data?: { posts?: Array<Record<string, unknown>> } }>({
+                  url: "/posts/saved?page=1&limit=20",
+                });
+                setSavedPostsModal(res?.data?.posts || []);
+              }}
+              className="rounded-full bg-amber-100 text-amber-800 px-3 py-1 text-[11px] font-semibold hover:bg-amber-200"
+            >
+              Saved
+            </button>
+            <button
+              type="button"
+              onClick={() => feedQuery.refetch()}
+              className="rounded-full bg-purple-100 text-purple-700 px-3 py-1 text-[11px] font-semibold hover:bg-purple-200"
+            >
+              Refresh
+            </button>
+          </div>
         </div>
 
         {/* Active Now (Executives) */}
@@ -142,16 +193,16 @@ export function FeedTab() {
             ) : (
               execs.map((ex, i) => (
                 <button
-                  key={String(ex.id || ex._id || i)}
+                  key={String(ex.userId || ex.id || ex._id || i)}
                   type="button"
                   onClick={() => {
-                    const id = String(ex.id || ex._id || "");
+                    const id = String(ex.userId || ex.id || ex._id || "");
                     if (id) {
                       setSelectedProfileUserId(id);
                       setViewMode("profile");
                     }
                   }}
-                  className="flex flex-col items-center gap-1 shrink-0"
+                  className="flex flex-col items-center gap-1 shrink-0 cursor-pointer"
                 >
                   <div className="relative h-12 w-12 rounded-full bg-purple-200 border-2 border-purple-500 flex items-center justify-center text-xs font-bold text-purple-900">
                     {String(ex.name || "E").slice(0, 2).toUpperCase()}
